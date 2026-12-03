@@ -1,3 +1,9 @@
+# mbta-slow-zones
+
+Live map of where MBTA buses are running slower than normal, updated every 10 minutes.
+
+## Architecture
+
 ```mermaid
 flowchart LR
     subgraph Sources
@@ -24,4 +30,4 @@ flowchart LR
     WK -. "baseline, built once" .-> FL
     C -- "edit_features<br/>(app client ID + secret)" --> FL
     FL -- "read-only API key" --> M
-```# mbta-slow-zones
+```
