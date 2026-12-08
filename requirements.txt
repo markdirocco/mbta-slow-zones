@@ -1,0 +1,10 @@
+﻿pandas
+pyarrow
+duckdb
+geopandas
+shapely
+requests
+python-dotenv
+gtfs-realtime-bindings
+arcgis
+ipykernel
