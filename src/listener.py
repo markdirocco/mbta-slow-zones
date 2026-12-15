@@ -10,8 +10,9 @@ from zoneinfo import ZoneInfo
 from arc_login import get_login
 
 LAYER_ID = "d7edd580bc2a4e22ad1400509f0fc4b5"
-NUM_POLLS = 8
+NUM_POLLS = 20
 POLL_SECONDS = 15
+FORCE_PERIOD = None
 COLUMNS = [
     "vehicle_id", "vehicle_label", "route_id", "trip_id", "direction_id",
     "lat", "lon", "bearing", "speed_mps", "current_status",

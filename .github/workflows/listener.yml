@@ -23,12 +23,6 @@ jobs:
       - name: Install requirements
         run: pip install -r requirements.txt
 
-      - name: Check secret lengths
-        run: python -c "import os; print(len(os.getenv('ARCGIS_USERNAME','')), len(os.getenv('ARCGIS_PASSWORD','')))"
-        env:
-          ARCGIS_USERNAME: ${{ secrets.ARCGIS_USERNAME }}
-          ARCGIS_PASSWORD: ${{ secrets.ARCGIS_PASSWORD }}
-
       - name: Run listener
         run: python src/listener.py
         env:
