@@ -4,16 +4,33 @@ import time
 import pandas as pd
 import duckdb
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from arc_login import get_login
 
 LAYER_ID = "d7edd580bc2a4e22ad1400509f0fc4b5"
-NUM_POLLS = 8
+NUM_POLLS = 20
 POLL_SECONDS = 15
 COLUMNS = [
     "vehicle_id", "vehicle_label", "route_id", "trip_id", "direction_id",
     "lat", "lon", "bearing", "speed_mps", "current_status",
     "stop_id", "stop_sequence", "occupancy", "vehicle_ts", "fetched_ts",
 ]
+FORCE_PERIOD = None     
+
+def pick_period():
+    now = datetime.now(ZoneInfo("America/New_York"))
+    hour = now.hour
+    weekday = now.weekday()
+
+    if weekday >= 5:
+        return None
+    if 7 <= hour <= 9:
+        return "am"
+    if 16 <= hour <= 18:
+        return "pm"
+    return None
 
 def load_baseline(layer):
     result = layer.query(return_geometry=False)
@@ -96,34 +113,38 @@ def find_segments(all_rows):
     return segments
 
 
-def compare(segments, baseline):
+def compare(segments, baseline, period):
+    typical_col = f"{period}_secs"
+
     matched = duckdb.sql("""
-    SELECT
-        b.ObjectId,
-        s.route_id,
-        s.from_stop_id,
-        s.to_stop_id,
-        s.live_secs,
-        b.am_secs,
-        b.pm_secs
-    FROM segments s
-    JOIN baseline b
-        ON s.from_stop_id = b.from_stop_id
-        AND s.to_stop_id = b.to_stop_id
+        SELECT
+            b.ObjectId,
+            s.route_id,
+            s.from_stop_id,
+            s.to_stop_id,
+            s.live_secs,
+            b.am_secs,
+            b.pm_secs
+        FROM segments s
+        JOIN baseline b
+            ON s.from_stop_id = b.from_stop_id
+            AND s.to_stop_id = b.to_stop_id
+        WHERE s.live_secs BETWEEN 1 AND 900
     """).df()
 
-    results = duckdb.sql("""
-    SELECT
-        ObjectId,
-        AVG(live_secs) AS live_secs,
-        COUNT(*) AS n_buses,
-        ANY_VALUE(pm_secs) AS typical_secs,
-        (AVG(live_secs) - ANY_VALUE(pm_secs)) / ANY_VALUE(pm_secs) * 100 AS pct_slower
-    FROM matched
-    GROUP BY ObjectId
-    ORDER BY pct_slower DESC
+    results = duckdb.sql(f"""
+        SELECT
+            ObjectId,
+            AVG(live_secs) AS live_secs,
+            COUNT(*) AS n_buses,
+            ANY_VALUE({typical_col}) AS typical_secs,
+            (AVG(live_secs) - ANY_VALUE({typical_col})) / ANY_VALUE({typical_col}) * 100 AS pct_slower
+        FROM matched
+        GROUP BY ObjectId
+        ORDER BY pct_slower DESC
     """).df()
-    return results 
+
+    return results
 
 def write_results(layers, results):
     now_ms = int(time.time() * 1000)
@@ -143,12 +164,16 @@ def write_results(layers, results):
     print(f"Updated {ok} of {len(updates)} segments")
 
 def main():
+    period = FORCE_PERIOD or pick_period()
+    if period is None:
+        print("Outside rush hours or weekend. Skipping.")
+        return
     gis = get_login()
     layer = gis.content.get(LAYER_ID).layers[0]
     baseline = load_baseline(layer)
     all_rows = collect_rows()
     segments = find_segments(all_rows)
-    results = compare(segments, baseline)
+    results = compare(segments, baseline, period)
     write_results(layer, results)
 
 if __name__ == "__main__":
