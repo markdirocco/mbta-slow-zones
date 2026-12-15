@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>MBTA Slow Zone Map</title>
+  <link rel="stylesheet" href="https://js.arcgis.com/4.33/esri/themes/light/main.css">
+  <script src="https://js.arcgis.com/4.33/"></script>
+  <style>
+    html, body, #viewDiv { height: 100%; margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="viewDiv"></div>
+  <script>
+    require(["esri/config", "esri/Map", "esri/views/MapView", "esri/layers/FeatureLayer"],
+      function (esriConfig, Map, MapView, FeatureLayer) {
+
+        esriConfig.apiKey = "AAPTabicBSkUYWJneJeMWk4qSFQ..aPO2MTZ524_-c5VsWoiJtWZLIjhgjVGYNWSsDJkHA2-DCrEVQ5TUbj9dxeCborG5hgk5ZhUvtg-1AA6HGwRBvz6MW7PAdHGNhLGQOT_klZhzocPI8mJmc0RHwwPfoiZWL3V89C2RHDccw-UAZe1v9zqEgyHLzpW0RSI4U0U5ldFmD7FRgeE6OjNklM5KMSa9_IYOiJdbGz0P2Z2icetvukMTCBRg6smscwLNE2wg5PWUJ1Kthfk1sZk.AT1_EAxDG4DO";
+
+        const layer = new FeatureLayer({
+          portalItem: { id: "2a69ff2d09154e068053e9752d02db89" }
+        });
+
+        const map = new Map({
+          basemap: "arcgis/light-gray",
+          layers: [layer]
+        });
+
+        const view = new MapView({
+          container: "viewDiv",
+          map: map,
+          center: [-71.06, 42.36],
+          zoom: 12
+        });
+      });
+  </script>
+</body>
+</html>
