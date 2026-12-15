@@ -2,9 +2,10 @@ name: Slow zone listener
 
 on:
   schedule:
-    - cron: "*/10 11-14 * * 1-5"   # morning rush (UTC)
-    - cron: "*/10 20-23 * * 1-5"   # evening rush (UTC)
-  workflow_dispatch:                # adds a "Run workflow" button for manual tests
+    - cron: "*/10 11-14 * * 1-5"   # AM rush (7-9 AM Eastern)
+    - cron: "*/10 20-23 * * 1-5"   # PM rush (4-6 PM Eastern)
+    - cron: "*/10 1-3 * * 2-6"     # Night (8-10 PM Eastern)
+  workflow_dispatch:
 
 jobs:
   listen:
@@ -12,19 +13,23 @@ jobs:
     timeout-minutes: 9
 
     steps:
-      - name: Get the code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
           cache: pip
 
-      - name: Install libraries
+      - name: Install requirements
         run: pip install -r requirements.txt
 
-      - name: Run the listener
+      - name: Check secret lengths
+        run: python -c "import os; print(len(os.getenv('ARCGIS_USERNAME','')), len(os.getenv('ARCGIS_PASSWORD','')))"
+        env:
+          ARCGIS_USERNAME: ${{ secrets.ARCGIS_USERNAME }}
+          ARCGIS_PASSWORD: ${{ secrets.ARCGIS_PASSWORD }}
+
+      - name: Run listener
         run: python src/listener.py
         env:
           ARCGIS_USERNAME: ${{ secrets.ARCGIS_USERNAME }}
