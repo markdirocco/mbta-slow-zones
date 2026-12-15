@@ -13,11 +13,11 @@
   <div id="viewDiv"></div>
   <script>
     require(["esri/config", "esri/Map", "esri/views/MapView", "esri/layers/FeatureLayer"],
-     function (esriConfig, Map, MapView, FeatureLayer) {
+      function (esriConfig, Map, MapView, FeatureLayer) {
 
         esriConfig.apiKey = "AAPTaCc_VRI1bvg9uHhpoXBC2Gg..PFIwQqFmlP4rK8vOU1U4yMcJ-ygAM244sGC-RZX2yEnqW7YqzZmKNzarj-RT7tPppvDxQ_FVnKZPLfBYBsmAxaw7djz_wZLPJLGZfg01g__xaSvmCig4GO-jQZ11BxmUb0X5CNmP01gQJEvakov1ffmd5g4pagDSD1RVRJsu1JtofoKny7d3WxK1h_qPKBpVT13qnY_tkCO8KA3LpQ3tAqX1oXpa4mwwuwNgoPgcdyJcAkNL01Ip_znMqqPQzYvfVWf_Sw..AT1_EAxDG4DO";
 
-        // NEW: the renderer goes here, above the layer
+        // Colors segments by how much slower than normal they are
         const renderer = {
           type: "class-breaks",
           field: "pct_slower",
@@ -30,11 +30,28 @@
               symbol: { type: "simple-line", color: "#2e9e44", width: 4 },
               label: "Faster than normal"
             },
-            // your three buckets go here
+            {
+              minValue: 0,
+              maxValue: 25,
+              symbol: { type: "simple-line", color: "#f2c12e", width: 4 },
+              label: "0 to 25% slower"
+            },
+            {
+              minValue: 25,
+              maxValue: 50,
+              symbol: { type: "simple-line", color: "#f07f1d", width: 4 },
+              label: "25 to 50% slower"
+            },
+            {
+              minValue: 50,
+              maxValue: 1000,
+              symbol: { type: "simple-line", color: "#d62828", width: 4 },
+              label: "50%+ slower"
+            }
           ]
         };
 
-        // CHANGED: replace your old layer with this one
+        // The public, read-only view of the layer
         const layer = new FeatureLayer({
           portalItem: { id: "2a69ff2d09154e068053e9752d02db89" },
           renderer: renderer,
@@ -43,9 +60,23 @@
           maxScale: 0
         });
 
-        // the map and view stay the same
-        const map = new Map({ ... });
-        const view = new MapView({ ... });
+        // Make sure the layer shows at every zoom level
+        layer.when(() => {
+          layer.minScale = 0;
+          layer.maxScale = 0;
+        });
+
+        const map = new Map({
+          basemap: "arcgis/light-gray",
+          layers: [layer]
+        });
+
+        const view = new MapView({
+          container: "viewDiv",
+          map: map,
+          center: [-71.06, 42.36],
+          zoom: 12
+        });
       });
   </script>
 </body>
