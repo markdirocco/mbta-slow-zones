@@ -1,5 +1,5 @@
 name: Slow zone listener
-
+# schedule refresh
 on:
   schedule:
     - cron: "*/10 11-14 * * 1-5"   # AM rush (7-9 AM Eastern)
