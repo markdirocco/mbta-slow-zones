@@ -1,0 +1,31 @@
+name: Slow zone listener
+
+on:
+  schedule:
+    - cron: "*/10 11-14 * * 1-5"   # morning rush (UTC)
+    - cron: "*/10 20-23 * * 1-5"   # evening rush (UTC)
+  workflow_dispatch:                # adds a "Run workflow" button for manual tests
+
+jobs:
+  listen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install libraries
+        run: pip install -r requirements.txt
+
+      - name: Run the listener
+        run: python src/listener.py
+        env:
+          ARCGIS_USERNAME: ${{ secrets.ARCGIS_USERNAME }}
+          ARCGIS_PASSWORD: ${{ secrets.ARCGIS_PASSWORD }}
