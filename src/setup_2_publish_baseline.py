@@ -4,6 +4,7 @@ from arcgis.gis import GIS
 
 
 load_dotenv()
+LAYER_ITEM_ID = "d7edd580bc2a4e22ad1400509f0fc4b5"
 
 gis = GIS(
     "https://www.arcgis.com",
