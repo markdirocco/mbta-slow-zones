@@ -1,41 +1,44 @@
 from mbta_logger import fetch_feed, feed_to_rows
 import time
 
-from mbta_logger import fetch_feed, feed_to_rows
-import time
-
 import pandas as pd
 import duckdb
 
 from arc_login import get_login
 
 LAYER_ID = "d7edd580bc2a4e22ad1400509f0fc4b5"
-
+NUM_POLLS = 8
+POLL_SECONDS = 15
 COLUMNS = [
     "vehicle_id", "vehicle_label", "route_id", "trip_id", "direction_id",
     "lat", "lon", "bearing", "speed_mps", "current_status",
     "stop_id", "stop_sequence", "occupancy", "vehicle_ts", "fetched_ts",
 ]
 
-fetched_ts = int(time.time())
+def load_baseline(layer):
+    result = layer.query(return_geometry=False)
+    rows = []
+    for feature in result.features:
+        rows.append(feature.attributes)
+    baseline = pd.DataFrame(rows)
+    return baseline
 
-all_rows = []
 
-for i in range(8):           # how many polls?
-    fetched_ts = int(time.time())
-    feed = fetch_feed()
-    rows = feed_to_rows(feed, fetched_ts)
-    all_rows.extend(rows)       
-    print(f"Poll {i + 1}: {len(rows)} vehicles")
-    time.sleep(15)            # wait between polls
+def collect_rows():
+    all_rows = []
+    for poll in range(NUM_POLLS):
+        fetched_ts = int(time.time())
+        feed = fetch_feed()
+        rows = feed_to_rows(feed, fetched_ts)
+        all_rows.extend(rows) 
+        print(f"Poll {poll + 1}: {len(rows)} vehicles")
+        time.sleep(POLL_SECONDS)
+    return all_rows
 
-print(f"Total rows: {len(all_rows)}")
 
-df = pd.DataFrame(all_rows, columns=COLUMNS)
-print(df.shape)
-print(df.head())
-
-buses = duckdb.sql("""
+def find_segments(all_rows):
+    df = pd.DataFrame(all_rows, columns=COLUMNS)
+    buses = duckdb.sql("""
     SELECT DISTINCT
         vehicle_id,
         route_id,
@@ -45,9 +48,9 @@ buses = duckdb.sql("""
         vehicle_ts
     FROM df
     WHERE vehicle_id LIKE 'y%' AND stop_sequence IS NOT NULL
-""").df()
+    """).df()
 
-events = duckdb.sql("""
+    events = duckdb.sql("""
     WITH ordered AS (
         SELECT
             trip_id,
@@ -67,9 +70,9 @@ events = duckdb.sql("""
         vehicle_ts AS event_ts
     FROM ordered
     WHERE stop_sequence > prev_seq
-""").df()
-
-segments = duckdb.sql("""
+    """).df()
+    
+    segments = duckdb.sql("""
     WITH paired AS (
         SELECT
             trip_id,
@@ -89,25 +92,12 @@ segments = duckdb.sql("""
         next_ts - event_ts AS live_secs
     FROM paired
     WHERE next_seq = passed_seq + 1
-""").df()
+    """).df()
+    return segments
 
 
-gis = get_login()
-layer = gis.content.get(LAYER_ID).layers[0]
-
-result = layer.query(return_geometry=False)
-
-rows = []
-for feature in result.features:
-    rows.append(feature.attributes)
-
-baseline = pd.DataFrame(rows)
-
-print(baseline.columns)
-print(len(baseline))
-
-
-matched = duckdb.sql("""
+def compare(segments, baseline):
+    matched = duckdb.sql("""
     SELECT
         b.ObjectId,
         s.route_id,
@@ -120,10 +110,9 @@ matched = duckdb.sql("""
     JOIN baseline b
         ON s.from_stop_id = b.from_stop_id
         AND s.to_stop_id = b.to_stop_id
-""").df()
+    """).df()
 
-
-results = duckdb.sql("""
+    results = duckdb.sql("""
     SELECT
         ObjectId,
         AVG(live_secs) AS live_secs,
@@ -133,23 +122,42 @@ results = duckdb.sql("""
     FROM matched
     GROUP BY ObjectId
     ORDER BY pct_slower DESC
-""").df()
+    """).df()
+    return results 
 
-now_ms = int(time.time() * 1000)
-
-updates = []
-for row in results.itertuples():
-    updates.append({
-        "attributes": {
-            "ObjectId": int(row.ObjectId),
-            "live_secs": float(row.live_secs),
-            "pct_slower": round(float(row.pct_slower), 1),
-            "n_buses": int(row.n_buses),
-            "last_updated": now_ms,
+def write_results(layers, results):
+    now_ms = int(time.time() * 1000)
+    updates = []
+    for row in results.itertuples():
+        updates.append({
+            "attributes": {
+                "ObjectId": int(row.ObjectId),
+                "live_secs": float(row.live_secs),
+                "pct_slower": round(float(row.pct_slower), 1),
+                "n_buses": int(row.n_buses),
+                "last_updated": now_ms,
         }
-    })
+        })
+    edit_result = layers.edit_features(updates=updates)
+    ok = sum(1 for r in edit_result["updateResults"] if r["success"])
+    print(f"Updated {ok} of {len(updates)} segments")
 
-edit_result = layer.edit_features(updates=updates)
+def main():
+    gis = get_login()
+    layer = gis.content.get(LAYER_ID).layers[0]
+    baseline = load_baseline(layer)
+    all_rows = collect_rows()
+    segments = find_segments(all_rows)
+    results = compare(segments, baseline)
+    write_results(layer, results)
 
-ok = sum(1 for r in edit_result["updateResults"] if r["success"])
-print(f"Updated {ok} of {len(updates)} segments")
+if __name__ == "__main__":
+    main()
+
+
+
+
+
+
+
+
