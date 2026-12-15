@@ -10,14 +10,14 @@ from zoneinfo import ZoneInfo
 from arc_login import get_login
 
 LAYER_ID = "d7edd580bc2a4e22ad1400509f0fc4b5"
-NUM_POLLS = 20
+NUM_POLLS = 8
 POLL_SECONDS = 15
 COLUMNS = [
     "vehicle_id", "vehicle_label", "route_id", "trip_id", "direction_id",
     "lat", "lon", "bearing", "speed_mps", "current_status",
     "stop_id", "stop_sequence", "occupancy", "vehicle_ts", "fetched_ts",
 ]
-FORCE_PERIOD = None     
+FORCE_PERIOD = "night"     
 
 def pick_period():
     now = datetime.now(ZoneInfo("America/New_York"))
@@ -30,6 +30,8 @@ def pick_period():
         return "am"
     if 16 <= hour <= 18:
         return "pm"
+    if 20 <= hour <= 22:
+        return "night"
     return None
 
 def load_baseline(layer):
@@ -124,7 +126,8 @@ def compare(segments, baseline, period):
             s.to_stop_id,
             s.live_secs,
             b.am_secs,
-            b.pm_secs
+            b.pm_secs,
+            b.night_secs
         FROM segments s
         JOIN baseline b
             ON s.from_stop_id = b.from_stop_id
@@ -141,6 +144,7 @@ def compare(segments, baseline, period):
             (AVG(live_secs) - ANY_VALUE({typical_col})) / ANY_VALUE({typical_col}) * 100 AS pct_slower
         FROM matched
         GROUP BY ObjectId
+        HAVING ANY_VALUE({typical_col}) IS NOT NULL
         ORDER BY pct_slower DESC
     """).df()
 
