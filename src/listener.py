@@ -57,61 +57,42 @@ def collect_rows():
 
 def find_segments(all_rows):
     df = pd.DataFrame(all_rows, columns=COLUMNS)
-    buses = duckdb.sql("""
-    SELECT DISTINCT
-        vehicle_id,
-        route_id,
-        trip_id,
-        stop_id,
-        stop_sequence,
-        vehicle_ts
-    FROM df
-    WHERE vehicle_id LIKE 'y%' AND stop_sequence IS NOT NULL
+
+    stop_events = duckdb.sql("""
+        SELECT
+            trip_id,
+            route_id,
+            stop_sequence,
+            ANY_VALUE(stop_id) AS stop_id,
+            MIN(vehicle_ts) FILTER (WHERE current_status = 2) AS first_transit,
+            MIN(vehicle_ts) FILTER (WHERE current_status = 1) AS first_stopped
+        FROM df
+        WHERE vehicle_id LIKE 'y%'
+          AND trip_id IS NOT NULL
+          AND stop_sequence IS NOT NULL
+        GROUP BY trip_id, route_id, stop_sequence
     """).df()
 
-    events = duckdb.sql("""
-    WITH ordered AS (
-        SELECT
-            trip_id,
-            route_id,
-            stop_id,
-            stop_sequence,
-            vehicle_ts,
-            LAG(stop_id) OVER (PARTITION BY trip_id ORDER BY vehicle_ts) AS prev_stop_id,
-            LAG(stop_sequence) OVER (PARTITION BY trip_id ORDER BY vehicle_ts) AS prev_seq
-        FROM buses
-    )
-    SELECT
-        trip_id,
-        route_id,
-        prev_stop_id AS passed_stop_id,
-        prev_seq AS passed_seq,
-        vehicle_ts AS event_ts
-    FROM ordered
-    WHERE stop_sequence > prev_seq
-    """).df()
-    
     segments = duckdb.sql("""
-    WITH paired AS (
+        WITH e AS (
+            SELECT *,
+                LAG(stop_id)        OVER w AS from_stop_id,
+                LAG(stop_sequence)  OVER w AS prev_seq,
+                LEAD(first_transit) OVER w AS next_transit
+            FROM stop_events
+            WINDOW w AS (PARTITION BY trip_id ORDER BY stop_sequence)
+        )
         SELECT
-            trip_id,
             route_id,
-            passed_stop_id,
-            passed_seq,
-            event_ts,
-            LEAD(passed_stop_id) OVER (PARTITION BY trip_id ORDER BY passed_seq) AS next_stop_id,
-            LEAD(passed_seq)     OVER (PARTITION BY trip_id ORDER BY passed_seq) AS next_seq,
-            LEAD(event_ts)       OVER (PARTITION BY trip_id ORDER BY passed_seq) AS next_ts
-        FROM events
-    )
-    SELECT
-        route_id,
-        passed_stop_id AS from_stop_id,
-        next_stop_id   AS to_stop_id,
-        next_ts - event_ts AS live_secs
-    FROM paired
-    WHERE next_seq = passed_seq + 1
+            from_stop_id,
+            stop_id AS to_stop_id,
+            LEAST(COALESCE(first_stopped, next_transit),
+                  COALESCE(next_transit, first_stopped)) - first_transit AS live_secs
+        FROM e
+        WHERE prev_seq = stop_sequence - 1
+          AND first_transit IS NOT NULL
     """).df()
+
     return segments
 
 
