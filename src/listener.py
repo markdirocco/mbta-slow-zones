@@ -17,8 +17,7 @@ COLUMNS = [
     "vehicle_id", "vehicle_label", "route_id", "trip_id", "direction_id",
     "lat", "lon", "bearing", "speed_mps", "current_status",
     "stop_id", "stop_sequence", "occupancy", "vehicle_ts", "fetched_ts",
-]
-FORCE_PERIOD = "night"     
+]  
 
 def pick_period():
     now = datetime.now(ZoneInfo("America/New_York"))
