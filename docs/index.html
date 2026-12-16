@@ -17,16 +17,17 @@
 
         esriConfig.apiKey = "AAPTaCc_VRI1bvg9uHhpoXBC2Gg..PFIwQqFmlP4rK8vOU1U4yMcJ-ygAM244sGC-RZX2yEnqW7YqzZmKNzarj-RT7tPppvDxQ_FVnKZPLfBYBsmAxaw7djz_wZLPJLGZfg01g__xaSvmCig4GO-jQZ11BxmUb0X5CNmP01gQJEvakov1ffmd5g4pagDSD1RVRJsu1JtofoKny7d3WxK1h_qPKBpVT13qnY_tkCO8KA3LpQ3tAqX1oXpa4mwwuwNgoPgcdyJcAkNL01Ip_znMqqPQzYvfVWf_Sw..AT1_EAxDG4DO";
 
-        // Colors segments by how much slower than normal they are
+        // Colors segments by how much slower than normal they are.
+        // Segments not updated in the last 30 minutes show gray.
         const renderer = {
           type: "class-breaks",
           valueExpression: `
-          var updated = $feature.last_updated;
-          if (IsEmpty(updated)) { return null; }
-          var age = DateDiff(Now(), updated, "minutes");
-          if (age > 30) { return null; }
-          return $feature.pct_slower;
-        `,
+            var updated = $feature.last_updated;
+            if (IsEmpty(updated)) { return null; }
+            var age = DateDiff(Now(), updated, "minutes");
+            if (age > 30) { return null; }
+            return $feature.pct_slower;
+          `,
           defaultSymbol: { type: "simple-line", color: "#bbbbbb", width: 2 },
           defaultLabel: "No live data",
           classBreakInfos: [
@@ -57,10 +58,27 @@
           ]
         };
 
+        // What shows when someone clicks a segment
+        const popupTemplate = {
+          title: "Corridor {corridor_id}",
+          content: [
+            {
+              type: "fields",
+              fieldInfos: [
+                { fieldName: "pct_slower", label: "% slower than normal", format: { places: 0 } },
+                { fieldName: "live_secs", label: "Live time (sec)", format: { places: 0 } },
+                { fieldName: "n_buses", label: "Buses measured", format: { places: 0 } },
+                { fieldName: "last_updated", label: "Last updated", format: { dateFormat: "short-date-short-time" } }
+              ]
+            }
+          ]
+        };
+
         // The public, read-only view of the layer
         const layer = new FeatureLayer({
           portalItem: { id: "2a69ff2d09154e068053e9752d02db89" },
           renderer: renderer,
+          popupTemplate: popupTemplate,
           refreshInterval: 1,
           minScale: 0,
           maxScale: 0
