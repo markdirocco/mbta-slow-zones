@@ -20,7 +20,13 @@
         // Colors segments by how much slower than normal they are
         const renderer = {
           type: "class-breaks",
-          field: "pct_slower",
+          valueExpression: `
+          var updated = $feature.last_updated;
+          if (IsEmpty(updated)) { return null; }
+          var age = DateDiff(Now(), updated, "minutes");
+          if (age > 30) { return null; }
+          return $feature.pct_slower;
+        `,
           defaultSymbol: { type: "simple-line", color: "#bbbbbb", width: 2 },
           defaultLabel: "No live data",
           classBreakInfos: [
